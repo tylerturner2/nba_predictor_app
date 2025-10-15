@@ -87,15 +87,17 @@ def run_predictive_formula(stats_df, selected_teams):
         h2h_reb = h2h['Rebounds'].mean() if not h2h.empty else 0
         h2h_ast = h2h['Assists'].mean() if not h2h.empty else 0
 
-        loc_type = 'Home' if team == team1 else 'Away'
+        # Determine location based on whether the player's team is the home (team2) or away (team1) team
+        loc_type = 'Away' if team == team1 else 'Home'
         loc_games = pstats[pstats['HomeOrAway'] == loc_type]
         ls_pts = loc_games['Points'].mean() if not loc_games.empty else 0
         ls_reb = loc_games['Rebounds'].mean() if not loc_games.empty else 0
         ls_ast = loc_games['Assists'].mean() if not loc_games.empty else 0
 
-        pred_pts = round(0.60 * sl5_pts + 0.35 * h2h_pts + 0.15 * ls_pts, 1)
-        pred_reb = round(0.60 * sl5_reb + 0.35 * h2h_reb + 0.15 * ls_reb, 1)
-        pred_ast = round(0.60 * sl5_ast + 0.35 * h2h_ast + 0.15 * ls_ast, 1)
+        # Adjust weights to sum to 1.0 to avoid inflated predictions
+        pred_pts = round(0.50 * sl5_pts + 0.30 * h2h_pts + 0.20 * ls_pts, 1)
+        pred_reb = round(0.50 * sl5_reb + 0.30 * h2h_reb + 0.20 * ls_reb, 1)
+        pred_ast = round(0.50 * sl5_ast + 0.30 * h2h_ast + 0.20 * ls_ast, 1)
 
         predictions.append({
             "Player": player,
@@ -121,8 +123,16 @@ st.title("🏀 NBA Predictive Formula Tool")
 with st.spinner("📅 Loading today's games..."):
     games = get_today_games()
 
-game_labels = [f"{g['AwayTeam']} @ {g['HomeTeam']} ({g['DateTime'][:10]})" for g in games]
-game_lookup = {label: (g['AwayTeam'], g['HomeTeam']) for label, g in zip(game_labels, games)}
+# Guard against days with no scheduled games or fetch failures
+if not games:
+    st.info("No games scheduled for today or unable to fetch games.")
+    st.stop()
+
+game_labels = [
+    f"{g.get('AwayTeam')} @ {g.get('HomeTeam')} ({str(g.get('DateTime', ''))[:10]})"
+    for g in games
+]
+game_lookup = {label: (g.get('AwayTeam'), g.get('HomeTeam')) for label, g in zip(game_labels, games)}
 selected_game = st.selectbox("Select a matchup:", game_labels)
 selected_teams = game_lookup[selected_game]
 
